@@ -221,3 +221,24 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# =============================================
+# TrendLake: never commit data files
+# H&M Kaggle data may not be redistributed
+# (competition rules, section 7B)
+# =============================================
+*.csv
+*.zip
+*.parquet
+*.xlsx
+*.xls
+data/
+trendlake_data/
+
+# macOS system files
+.DS_Store
+
+# Secrets: never commit tokens or keys
+.env
+*.pem
+*.key
