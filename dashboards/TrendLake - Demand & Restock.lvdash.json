@@ -1,0 +1,606 @@
+{
+  "datasets": [
+    {
+      "name": "55353bf1",
+      "displayName": "kpis",
+      "queryLines": [
+        "-- KPI numbers for the dashboard header\n",
+        "SELECT\n",
+        "  SUM(last_4w_units) AS units_last_4_weeks,\n",
+        "  ROUND(\n",
+        "    (SUM(last_4w_units) - SUM(same_4w_last_year_units))\n",
+        "    / SUM(same_4w_last_year_units) * 100, 1\n",
+        "  ) AS overall_yoy_pct,\n",
+        "  COUNT_IF(trend_label = 'Trending') AS trending_types,\n",
+        "  COUNT_IF(trend_label = 'Slowing') AS slowing_types\n",
+        "FROM trendlake.gold.product_type_trends"
+      ]
+    },
+    {
+      "name": "f323de43",
+      "displayName": "trends",
+      "queryLines": [
+        "-- Product types labeled Trending or Slowing, for the two bar charts\n",
+        "SELECT\n",
+        "  product_type_name,\n",
+        "  trend_label,\n",
+        "  yoy_growth_pct,\n",
+        "  momentum_pct,\n",
+        "  last_4w_units,\n",
+        "  same_4w_last_year_units\n",
+        "FROM trendlake.gold.product_type_trends\n",
+        "WHERE trend_label IN ('Trending', 'Slowing')\n",
+        "ORDER BY yoy_growth_pct DESC"
+      ]
+    },
+    {
+      "name": "14a01afa",
+      "displayName": "weekly_top5",
+      "queryLines": [
+        "-- Weekly units for the 5 biggest product types (by the last 52 weeks), for the line chart\n",
+        "WITH top5 AS (\n",
+        "  SELECT product_type_name\n",
+        "  FROM trendlake.gold.weekly_sales\n",
+        "  WHERE week_start > DATE_SUB((SELECT MAX(week_start) FROM trendlake.gold.weekly_sales), 364)\n",
+        "    AND product_type_name <> 'Unknown'\n",
+        "  GROUP BY product_type_name\n",
+        "  ORDER BY SUM(units) DESC\n",
+        "  LIMIT 5\n",
+        ")\n",
+        "SELECT\n",
+        "  w.week_start,\n",
+        "  w.product_type_name,\n",
+        "  SUM(w.units) AS units\n",
+        "FROM trendlake.gold.weekly_sales AS w\n",
+        "JOIN top5 USING (product_type_name)\n",
+        "GROUP BY w.week_start, w.product_type_name\n",
+        "ORDER BY w.week_start"
+      ]
+    },
+    {
+      "name": "b2f43a5f",
+      "displayName": "restock",
+      "queryLines": [
+        "-- Restock priority list for the top 10 product types\n",
+        "SELECT\n",
+        "  product_type_name AS product_type,\n",
+        "  restock_priority,\n",
+        "  expected_change_pct,\n",
+        "  forecast_next_4w_units,\n",
+        "  last_4w_units,\n",
+        "  trend_label,\n",
+        "  forecast_confidence,\n",
+        "  backtest_wape_pct\n",
+        "FROM trendlake.gold.restock_priority\n",
+        "ORDER BY priority_order, forecast_next_4w_units DESC"
+      ]
+    }
+  ],
+  "pages": [
+    {
+      "name": "ac0efaa2",
+      "displayName": "overview",
+      "layout": [
+        {
+          "widget": {
+            "name": "units-sold-last-4-weeks",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "55353bf1",
+                  "fields": [
+                    {
+                      "name": "sum(units_last_4_weeks)",
+                      "expression": "SUM(`units_last_4_weeks`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "Units sold (last 4 weeks)",
+                  "fields": []
+                }
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(units_last_4_weeks)"
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 2,
+            "width": 3,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "bd03d633",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "55353bf1",
+                  "fields": [
+                    {
+                      "name": "sum(overall_yoy_pct)",
+                      "expression": "SUM(`overall_yoy_pct`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "Units vs last year (%)",
+                  "fields": []
+                }
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(overall_yoy_pct)"
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 2,
+            "width": 3,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "cc81b08d",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "55353bf1",
+                  "fields": [
+                    {
+                      "name": "sum(trending_types)",
+                      "expression": "SUM(`trending_types`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "Product types trending",
+                  "fields": []
+                }
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(trending_types)"
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 2,
+            "width": 3,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "12a4f023",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "55353bf1",
+                  "fields": [
+                    {
+                      "name": "sum(slowing_types)",
+                      "expression": "SUM(`slowing_types`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "Product types slowing",
+                  "fields": []
+                }
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(slowing_types)"
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 9,
+            "y": 2,
+            "width": 3,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "whats-trending-growth-vs-last-year-percent",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "f323de43",
+                  "fields": [
+                    {
+                      "name": "product_type_name",
+                      "expression": "`product_type_name`"
+                    },
+                    {
+                      "name": "sum(yoy_growth_pct)",
+                      "expression": "SUM(`yoy_growth_pct`)"
+                    }
+                  ],
+                  "filters": [
+                    {
+                      "expression": "`trend_label` IN ('Trending')"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "What's trending: growth vs last year (%)",
+                  "fields": []
+                }
+              },
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "product_type_name",
+                  "displayName": "Product type",
+                  "scale": {
+                    "type": "categorical",
+                    "sort": {
+                      "by": "y-reversed"
+                    }
+                  }
+                },
+                "y": {
+                  "fieldName": "sum(yoy_growth_pct)",
+                  "displayName": "Growth vs last year (%)",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 4,
+            "width": 6,
+            "height": 7
+          }
+        },
+        {
+          "widget": {
+            "name": "816b31a7",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "f323de43",
+                  "fields": [
+                    {
+                      "name": "product_type_name",
+                      "expression": "`product_type_name`"
+                    },
+                    {
+                      "name": "sum(yoy_growth_pct)",
+                      "expression": "SUM(`yoy_growth_pct`)"
+                    }
+                  ],
+                  "filters": [
+                    {
+                      "expression": "`trend_label` IN ('Slowing')"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "What's slowing: change vs last year (%)",
+                  "fields": []
+                }
+              },
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "product_type_name",
+                  "displayName": "Product type",
+                  "scale": {
+                    "type": "categorical",
+                    "sort": {
+                      "by": "y-reversed"
+                    }
+                  }
+                },
+                "y": {
+                  "fieldName": "sum(yoy_growth_pct)",
+                  "axis": {
+                    "title": "Change vs last year (%)"
+                  },
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 4,
+            "width": 6,
+            "height": 7
+          }
+        },
+        {
+          "widget": {
+            "name": "weekly-units-sold-top-5-product-types",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "14a01afa",
+                  "fields": [
+                    {
+                      "name": "product_type_name",
+                      "expression": "`product_type_name`"
+                    },
+                    {
+                      "name": "weekly(week_start)",
+                      "expression": "DATE_TRUNC(\"WEEK\", `week_start`)"
+                    },
+                    {
+                      "name": "sum(units)",
+                      "expression": "SUM(`units`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "Weekly units sold: top 5 product types",
+                  "fields": []
+                }
+              },
+              "version": 3,
+              "widgetType": "line",
+              "encodings": {
+                "x": {
+                  "fieldName": "weekly(week_start)",
+                  "axis": {
+                    "title": "week"
+                  },
+                  "scale": {
+                    "type": "temporal"
+                  }
+                },
+                "y": {
+                  "fieldName": "sum(units)",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "color": {
+                  "fieldName": "product_type_name",
+                  "displayName": "Product type",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 11,
+            "width": 12,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "what-to-restock-next-4-weeks-top-10-product-types",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "b2f43a5f",
+                  "fields": [
+                    {
+                      "name": "product_type",
+                      "expression": "`product_type`"
+                    },
+                    {
+                      "name": "restock_priority",
+                      "expression": "`restock_priority`"
+                    },
+                    {
+                      "name": "expected_change_pct",
+                      "expression": "`expected_change_pct`"
+                    },
+                    {
+                      "name": "forecast_next_4w_units",
+                      "expression": "`forecast_next_4w_units`"
+                    },
+                    {
+                      "name": "last_4w_units",
+                      "expression": "`last_4w_units`"
+                    },
+                    {
+                      "name": "trend_label",
+                      "expression": "`trend_label`"
+                    },
+                    {
+                      "name": "forecast_confidence",
+                      "expression": "`forecast_confidence`"
+                    },
+                    {
+                      "name": "backtest_wape_pct",
+                      "expression": "`backtest_wape_pct`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "What to restock: next 4 weeks (top 10 product types)",
+                  "fields": []
+                }
+              },
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "product_type"
+                  },
+                  {
+                    "fieldName": "restock_priority"
+                  },
+                  {
+                    "fieldName": "expected_change_pct"
+                  },
+                  {
+                    "fieldName": "forecast_next_4w_units"
+                  },
+                  {
+                    "fieldName": "last_4w_units"
+                  },
+                  {
+                    "fieldName": "trend_label"
+                  },
+                  {
+                    "fieldName": "forecast_confidence"
+                  },
+                  {
+                    "fieldName": "backtest_wape_pct"
+                  }
+                ]
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 17,
+            "width": 12,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "1d885a86",
+            "spec": {
+              "widgetType": "text",
+              "version": 1,
+              "encodings": {
+                "text": {
+                  "lines": [
+                    "# TrendLake: Fashion Demand & Restock\n",
+                    "\n",
+                    "H&M transactions, Sep 2018 – Sep 2020 (104 complete weeks). **Units** = items sold. H&M prices are scaled in the source data, so no currency values are shown.<br>Trends compare the **last 4 weeks** (to the week of 14 Sep 2020) with the **same 4 weeks last year**. Restock priority is based on **demand only**: the dataset has no inventory data."
+                  ],
+                  "fields": []
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 12,
+            "height": 2
+          }
+        }
+      ],
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layoutVersion": "GRID_V1"
+    }
+  ],
+  "uiSettings": {
+    "theme": {
+      "widgetHeaderAlignment": "ALIGNMENT_UNSPECIFIED"
+    },
+    "applyModeEnabled": false
+  }
+}
